@@ -1,0 +1,4 @@
+ui_work/
+.venv/
+__pycache__/
+*.pyc
