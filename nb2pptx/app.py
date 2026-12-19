@@ -156,7 +156,7 @@ def build_ui() -> gr.Blocks:
                 font = gr.Dropdown(FONTS, value="맑은 고딕", label="글꼴", allow_custom_value=True)
                 method = gr.Radio(METHODS, value="lama", label="글자 지우기 방식")
                 with gr.Row():
-                    keep_wm = gr.Checkbox(value=True, label="워터마크 유지")
+                    keep_wm = gr.Checkbox(value=False, label="워터마크(제미나이 로고) 유지")
                     hidden = gr.Checkbox(value=False, label="원본 숨김 레이어 추가")
             with gr.Column(scale=4):
                 convert_btn = gr.Button("변환 시작", variant="primary", size="lg")

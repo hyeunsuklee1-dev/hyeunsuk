@@ -244,11 +244,24 @@ def make_blocks(im: np.ndarray, items: list[dict], keep_wm: bool) -> list[dict]:
             "color": g[0]["color"],
             "align": _align(g),
             "score": round(score, 3),
-            "erase": ok and not (wm and keep_wm),
+            "erase": (not keep_wm) if wm else ok,
             "box": ok and not wm,
             "watermark": wm,
         })
+    if not keep_wm and not any(b["watermark"] for b in blocks):
+        # OCR이 로고를 못 찾았으면 NotebookLM 로고 자리(오른쪽 아래)를 지움
+        blocks.append({
+            "id": len(blocks) + 1, "text": "(로고 자리)", "bbox": _wm_box(w, h),
+            "lines": [{"text": "(로고 자리)", "bbox": _wm_box(w, h), "size": 7.0, "bold": False}],
+            "size": 7.0, "bold": False, "color": "#808080", "align": "왼쪽", "score": 0.0,
+            "erase": True, "box": False, "watermark": True,
+        })
     return blocks
+
+
+def _wm_box(w: int, h: int) -> list[int]:
+    """NotebookLM 로고 위치 (1376x768 기준 약 x 1260~1372, y 740~764)."""
+    return [int(w * 0.915), int(h * 0.963), int(w * 0.997), int(h * 0.995)]
 
 
 # ---------------------------------------------------------------- 글자 지우기
@@ -260,7 +273,11 @@ def make_mask(shape, blocks) -> np.ndarray:
             continue
         for ln in b["lines"]:
             x1, y1, x2, y2 = ln["bbox"]
-            m[max(y1 - PAD, 0):min(y2 + PAD, h), max(x1 - PAD, 0):min(x2 + PAD, w)] = 255
+            p = PAD
+            if b.get("watermark"):  # 로고 아이콘까지 지우도록 넉넉하게
+                p = PAD + 2
+                x1 -= int(1.5 * (y2 - y1))
+            m[max(y1 - p, 0):min(y2 + p, h), max(x1 - p, 0):min(x2 + p, w)] = 255
     return m
 
 
@@ -297,7 +314,7 @@ def create_project(pdf_path, work_root, settings: dict, progress=None) -> str:
             progress((n - 1) / len(pages), desc=f"{n}/{len(pages)}쪽 글자 인식 중")
         imwrite(folder / "orig" / f"p{n:03d}.png", im)
         items = run_ocr(im)
-        blocks = make_blocks(im, items, settings.get("keep_wm", True))
+        blocks = make_blocks(im, items, settings.get("keep_wm", False))
         if progress:
             progress((n - 0.5) / len(pages), desc=f"{n}/{len(pages)}쪽 글자 지우는 중")
         imwrite(folder / "bg" / f"p{n:03d}.png", erase_text(im, blocks, settings.get("method", "opencv")))
